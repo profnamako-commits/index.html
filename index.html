@@ -1,0 +1,324 @@
+```html
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HASAM構造分析 3D可視化モデル | Prof.Namako</title>
+  <script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: #0b1120;
+      color: #f1f5f9;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+      line-height: 1.6;
+    }
+    .container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 12px;
+    }
+    .plot-wrapper {
+      width: 100%;
+      height: 72vh;
+      min-height: 460px;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #0b1120;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+    }
+    #hasam-plot {
+      width: 100%;
+      height: 100%;
+    }
+    .notes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 12px;
+      margin-top: 14px;
+    }
+    .card {
+      background: #111827;
+      border: 1px solid #1f2937;
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card h3 {
+      margin: 0 0 6px 0;
+      font-size: 14px;
+    }
+    .card p {
+      margin: 0;
+      font-size: 12.5px;
+      color: #cbd5e1;
+    }
+    .l1-title { color: #fb7185; }
+    .l2-title { color: #fbbf24; }
+    .link-title { color: #c084fc; }
+    footer {
+      margin-top: 16px;
+      padding: 14px 12px;
+      border-top: 1px solid #1e293b;
+      font-size: 12px;
+      color: #94a3b8;
+      text-align: center;
+    }
+    .credit-line {
+      color: #e2e8f0;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .disclaimer {
+      font-size: 11px;
+      color: #64748b;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="plot-wrapper">
+      <div id="hasam-plot"></div>
+    </div>
+
+    <div class="notes-grid">
+      <div class="card">
+        <h3 class="l1-title">【L1層】頸部前面の瘢痕癒着・気道牽引（窒息感・閉塞感の要因）</h3>
+        <p>
+          頸部前面の術後瘢痕・線維化による引きつれは、気管前面や喉頭周囲・頸神経叢（C2〜C4）領域に機械的牽引を生じさせ、
+          気道が狭まる感覚や窒息感の直接的な要因となり得ます（C8神経根の単独支配領域とは異なります）。
+        </p>
+      </div>
+      <div class="card">
+        <h3 class="l2-title">【L2層】C8神経根・腕神経叢圧迫（上肢神経障害性疼痛の要因）</h3>
+        <p>
+          下部頸椎（C7〜T1椎間孔）から出るC8神経根および下部腕神経叢は、主に肩〜前腕内側・薬指〜小指の感覚と運動を支配します。
+          深層組織の線維化や牽引ストレスにより、上肢の電撃痛・しびれ・脱力を引き起こします。
+        </p>
+      </div>
+      <div class="card">
+        <h3 class="link-title">【連動層】頸部深層筋膜を介した二層間の増幅メカニズム</h3>
+        <p>
+          前面の強い引きつれ（L1）が防御的な前傾姿勢や筋緊張を誘発し、下部頸椎〜鎖骨下の神経経路（L2）への物理的圧迫を二次的に増幅する構造を示しています。
+          凡例タップで各層の表示／非表示を切り替え可能です。
+        </p>
+      </div>
+    </div>
+
+    <footer>
+      <div class="credit-line">
+        生成日: 2026-12-16 ｜ 2026/11/30 9:22 ナマコ教授 ｜ Threads @prof.namako<br />
+        ©2023-2026 Prof.Namako / OSINT Structural Psychology Lab (prof.namako名義)
+      </div>
+      <div class="disclaimer">
+        ※本可視化モデルはHASAM構造分析に基づく概念的・教育的3Dモデルであり、特定の個人・医療機関・診療記録を含むものではありません。
+        また、医学的診断や治療方針の決定を目的とするものではなく、実際の症状評価は必ず専門医の診察を受けてください。
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    function buildCylinderMesh(radius, zMin, zMax, xOffset, yOffset, nTheta, nZ, constrictionZ, constrictionDepth, constrictionSigma) {
+      const x = [], y = [], z = [];
+      for (let i = 0; i < nZ; i++) {
+        const zVal = zMin + (zMax - zMin) * (i / (nZ - 1));
+        const rowX = [], rowY = [], rowZ = [];
+        for (let j = 0; j < nTheta; j++) {
+          const theta = (2 * Math.PI * j) / (nTheta - 1);
+          let r = radius;
+          if (constrictionZ !== null && constrictionDepth > 0) {
+            const frontFactor = Math.pow(Math.max(0, Math.sin(theta)), 2);
+            const zProfile = Math.exp(-Math.pow(zVal - constrictionZ, 2) / (2 * Math.pow(constrictionSigma, 2)));
+            r -= constrictionDepth * frontFactor * zProfile;
+          }
+          rowX.push(xOffset + r * Math.cos(theta));
+          rowY.push(yOffset + r * Math.sin(theta));
+          rowZ.push(zVal);
+        }
+        x.push(rowX);
+        y.push(rowY);
+        z.push(rowZ);
+      }
+      return { x, y, z };
+    }
+
+    const traces = [];
+
+    // 1. 気道・気管モデル（前面牽引による狭窄域あり）
+    const trachea = buildCylinderMesh(0.85, -3.5, 3.5, 0.0, 1.35, 44, 28, 1.1, 0.34, 0.65);
+    traces.push({
+      type: 'surface',
+      x: trachea.x,
+      y: trachea.y,
+      z: trachea.z,
+      colorscale: [[0, '#38bdf8'], [1, '#0284c7']],
+      opacity: 0.45,
+      showscale: false,
+      name: '気道・気管モデル（前面牽引による狭窄域）',
+      hovertemplate: '<b>気道・気管構造（概念モデル）</b><br>前面癒着レベルで機械的圧迫・狭小化が発生<extra></extra>'
+    });
+
+    // 2. 頸椎柱モデル（C4〜T1レベル）
+    const spine = buildCylinderMesh(0.72, -3.5, 3.5, 0.0, -1.35, 40, 24, null, 0, 1);
+    traces.push({
+      type: 'surface',
+      x: spine.x,
+      y: spine.y,
+      z: spine.z,
+      colorscale: [[0, '#94a3b8'], [1, '#475569']],
+      opacity: 0.50,
+      showscale: false,
+      name: '頸椎柱モデル（C4〜T1レベル）',
+      hovertemplate: '<b>頸椎支持構造（C4〜T1概念モデル）</b><br>深層筋膜の緊張連鎖により下部頸椎へストレスが波及<extra></extra>'
+    });
+
+    // 3. 【L1層】頸部前面の瘢痕癒着・筋膜引きつれ膜
+    const uSteps = 24, vSteps = 18;
+    const scarX = [], scarY = [], scarZ = [];
+    for (let i = 0; i < vSteps; i++) {
+      const v = 0.3 + (1.6 * i) / (vSteps - 1);
+      const rX = [], rY = [], rZ = [];
+      for (let j = 0; j < uSteps; j++) {
+        const u = -1.7 + (3.4 * j) / (uSteps - 1);
+        const yVal = 2.35 - 0.16 * (u * u) - 0.12 * Math.exp(-Math.pow(v - 1.1, 2) / 0.3);
+        rX.push(u);
+        rY.push(yVal);
+        rZ.push(v);
+      }
+      scarX.push(rX);
+      scarY.push(rY);
+      scarZ.push(rZ);
+    }
+    traces.push({
+      type: 'surface',
+      x: scarX,
+      y: scarY,
+      z: scarZ,
+      colorscale: [[0, '#f43f5e'], [1, '#be123c']],
+      opacity: 0.74,
+      showscale: false,
+      name: '【L1層】頸部前面の瘢痕癒着・筋膜引きつれ',
+      hovertemplate: '<b>【L1層】頸部前面の瘢痕・組織癒着</b><br>組織の引きつれ・機械的干渉による気道閉塞感・窒息感<extra></extra>'
+    });
+
+    // L1 気道牽引・圧迫ベクトル
+    const arrowStarts = [
+      [-1.1, 2.45, 1.15],
+      [0.0, 2.55, 1.10],
+      [1.1, 2.45, 1.15]
+    ];
+    arrowStarts.forEach((pt, idx) => {
+      traces.push({
+        type: 'scatter3d',
+        x: [pt[0], pt[0] * 0.45],
+        y: [pt[1], 1.65],
+        z: [pt[2], pt[2] - 0.25],
+        mode: 'lines+markers',
+        line: { color: '#ff1e56', width: 7 },
+        marker: { size: [4, 8], color: '#ff1e56', symbol: ['circle', 'diamond'] },
+        name: 'L1 気道牽引・圧迫ベクトル',
+        showlegend: idx === 0,
+        hovertemplate: '<b>L1 物理的牽引ベクトル</b><br>瘢痕収縮が気管前面および喉頭周囲を後方・下方へ牽引<extra></extra>'
+      });
+    });
+
+    // 4. 【L2層】C8神経根〜腕神経叢経路（上肢支配）
+    [[-1, '左側'], [1, '右側']].forEach(([side, labelSide]) => {
+      const nx = [], ny = [], nz = [];
+      for (let i = 0; i < 36; i++) {
+        const t = i / 35;
+        nx.push(side * (0.65 + 2.8 * t));
+        ny.push(-1.25 + 0.85 * Math.sin(Math.PI * t * 0.7));
+        nz.push(-1.55 - 1.35 * Math.pow(t, 1.15));
+      }
+      traces.push({
+        type: 'scatter3d',
+        x: nx,
+        y: ny,
+        z: nz,
+        mode: 'lines',
+        line: { color: '#f59e0b', width: 9 },
+        name: '【L2層】C8神経根〜腕神経叢（上肢神経痛）',
+        showlegend: side === 1,
+        hovertemplate: `<b>【L2層】${labelSide} C8神経根〜下部腕神経叢</b><br>前腕内側〜薬指・小指の神経障害性疼痛・しびれの発生経路<extra></extra>`
+      });
+
+      traces.push({
+        type: 'scatter3d',
+        x: [side * 1.15],
+        y: [-1.02],
+        z: [-1.75],
+        mode: 'markers+text',
+        marker: { size: 9, color: '#fbbf24', line: { color: '#b45309', width: 2 } },
+        text: [`C8圧迫点(${labelSide})`],
+        textposition: 'bottom center',
+        textfont: { color: '#fde68a', size: 11 },
+        name: 'L2 C8神経根 圧迫・信号ブロック点',
+        showlegend: side === 1,
+        hovertemplate: `<b>C8神経根 圧迫点（${labelSide}）</b><br>喉の直接閉塞ではなく、上肢神経痛・脱力の発生源<extra></extra>`
+      });
+    });
+
+    // 5. 【連動層】頸部深層筋膜の牽引ストレス連鎖
+    [-1, 1].forEach((side) => {
+      const lx = [], ly = [], lz = [];
+      for (let i = 0; i < 20; i++) {
+        const t = i / 19;
+        lx.push(side * (0.85 + 0.30 * t));
+        ly.push(2.05 * (1 - t) + (-1.02) * t);
+        lz.push(1.05 * (1 - t) + (-1.75) * t);
+      }
+      traces.push({
+        type: 'scatter3d',
+        x: lx,
+        y: ly,
+        z: lz,
+        mode: 'lines',
+        line: { color: '#a855f7', width: 4, dash: 'dash' },
+        name: '【連動】深層筋膜のストレス連鎖',
+        showlegend: side === 1,
+        hovertemplate: '<b>深層筋膜・姿勢代償による連動リンク</b><br>前面の引きつれが防御姿勢を誘発し、C8神経根ストレスを増幅<extra></extra>'
+      });
+    });
+
+    const layout = {
+      template: 'plotly_dark',
+      paper_bgcolor: '#0b1120',
+      plot_bgcolor: '#0b1120',
+      title: {
+        text: '<b>HASAM構造分析：頸部術後癒着（気道干渉）とC8神経根圧迫の2層構造</b>',
+        x: 0.5,
+        y: 0.96,
+        font: { size: 15, color: '#f8fafc' }
+      },
+      scene: {
+        xaxis: { title: '左右軸 X', range: [-3.8, 3.8], gridcolor: '#1e293b', zerolinecolor: '#334155' },
+        yaxis: { title: '前後軸 Y (+喉側 ⇔ -脊椎側)', range: [-2.8, 3.2], gridcolor: '#1e293b', zerolinecolor: '#334155' },
+        zaxis: { title: '上下軸 Z (+頭側 ⇔ -胸郭側)', range: [-3.8, 3.8], gridcolor: '#1e293b', zerolinecolor: '#334155' },
+        camera: {
+          eye: { x: 1.65, y: 1.35, z: 0.65 },
+          center: { x: 0.0, y: 0.0, z: -0.2 }
+        },
+        aspectmode: 'cube'
+      },
+      legend: {
+        x: 0.01,
+        y: 0.90,
+        bgcolor: 'rgba(15, 23, 42, 0.85)',
+        bordercolor: '#334155',
+        borderwidth: 1,
+        font: { size: 11, color: '#e2e8f0' }
+      },
+      margin: { l: 5, r: 5, t: 55, b: 10 }
+    };
+
+    Plotly.newPlot('hasam-plot', traces, layout, { responsive: true, displaylogo: false });
+  </script>
+</body>
+</html>
+```
